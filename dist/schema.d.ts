@@ -3481,7 +3481,7 @@ export type components = {
          * Format: int64
          * @enum {integer}
          */
-        "time.Duration": 1 | 1000 | 1000000 | 1000000000 | 60000000000;
+        "time.Duration": 1 | 1000 | 1000000 | 1000000000 | 60000000000 | 3600000000000;
     };
     responses: never;
     parameters: never;
