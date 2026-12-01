@@ -884,16 +884,12 @@ export type paths = {
             cookie?: never;
         };
         /**
-         * Release a sticky-session binding
+         * View sticky-session bindings
          * @description Returns the inbound's sticky-session state: the durable per-user proxy bindings (scope, outbound, assigned-at) and the users whose requests fail closed because no outbound is assigned (exclusive pool exhausted or pool route unresolved). 404 when the inbound is unknown or carries no session spec.
-         *     Drops one scope's binding and immediately re-runs the distribution: the scope lands on a different free pool member when one exists (best effort — with no alternative it keeps its old proxy; under exclusive distribution it never steals another user's member). The user query parameter names the username; omit it (or pass empty) for the no-auth scope of a userless inbound. 404 when the inbound is unknown, carries no session spec, or the scope holds no binding.
          */
         get: {
             parameters: {
-                query?: {
-                    /** @description Username whose binding to release (empty = the no-auth scope) */
-                    user?: string;
-                };
+                query?: never;
                 header?: never;
                 path: {
                     /** @description Inbound id */
@@ -912,13 +908,6 @@ export type paths = {
                         "application/json": components["schemas"]["core.StickyView"];
                     };
                 };
-                /** @description No content */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
                 /** @description Unauthorized */
                 401: {
                     headers: {
@@ -930,6 +919,15 @@ export type paths = {
                 };
                 /** @description Not Found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api.errResponse"];
+                    };
+                };
+                /** @description Method Not Allowed */
+                405: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -952,8 +950,7 @@ export type paths = {
         post?: never;
         /**
          * Release a sticky-session binding
-         * @description Returns the inbound's sticky-session state: the durable per-user proxy bindings (scope, outbound, assigned-at) and the users whose requests fail closed because no outbound is assigned (exclusive pool exhausted or pool route unresolved). 404 when the inbound is unknown or carries no session spec.
-         *     Drops one scope's binding and immediately re-runs the distribution: the scope lands on a different free pool member when one exists (best effort — with no alternative it keeps its old proxy; under exclusive distribution it never steals another user's member). The user query parameter names the username; omit it (or pass empty) for the no-auth scope of a userless inbound. 404 when the inbound is unknown, carries no session spec, or the scope holds no binding.
+         * @description Drops one scope's binding and immediately re-runs the distribution: the scope lands on a different free pool member when one exists (best effort — with no alternative it keeps its old proxy; under exclusive distribution it never steals another user's member). The user query parameter names the username; omit it (or pass empty) for the no-auth scope of a userless inbound. 404 when the inbound is unknown, carries no session spec, or the scope holds no binding.
          */
         delete: {
             parameters: {
@@ -970,15 +967,6 @@ export type paths = {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["core.StickyView"];
-                    };
-                };
                 /** @description No content */
                 204: {
                     headers: {
@@ -997,6 +985,15 @@ export type paths = {
                 };
                 /** @description Not Found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api.errResponse"];
+                    };
+                };
+                /** @description Method Not Allowed */
+                405: {
                     headers: {
                         [name: string]: unknown;
                     };
