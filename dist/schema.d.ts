@@ -876,6 +876,150 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/api/inbounds/{id}/sticky": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Release a sticky-session binding
+         * @description Returns the inbound's sticky-session state: the durable per-user proxy bindings (scope, outbound, assigned-at) and the users whose requests fail closed because no outbound is assigned (exclusive pool exhausted or pool route unresolved). 404 when the inbound is unknown or carries no session spec.
+         *     Drops one scope's binding and immediately re-runs the distribution: the scope lands on a different free pool member when one exists (best effort — with no alternative it keeps its old proxy; under exclusive distribution it never steals another user's member). The user query parameter names the username; omit it (or pass empty) for the no-auth scope of a userless inbound. 404 when the inbound is unknown, carries no session spec, or the scope holds no binding.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Username whose binding to release (empty = the no-auth scope) */
+                    user?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Inbound id */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["core.StickyView"];
+                    };
+                };
+                /** @description No content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api.errResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api.errResponse"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api.errResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Release a sticky-session binding
+         * @description Returns the inbound's sticky-session state: the durable per-user proxy bindings (scope, outbound, assigned-at) and the users whose requests fail closed because no outbound is assigned (exclusive pool exhausted or pool route unresolved). 404 when the inbound is unknown or carries no session spec.
+         *     Drops one scope's binding and immediately re-runs the distribution: the scope lands on a different free pool member when one exists (best effort — with no alternative it keeps its old proxy; under exclusive distribution it never steals another user's member). The user query parameter names the username; omit it (or pass empty) for the no-auth scope of a userless inbound. 404 when the inbound is unknown, carries no session spec, or the scope holds no binding.
+         */
+        delete: {
+            parameters: {
+                query?: {
+                    /** @description Username whose binding to release (empty = the no-auth scope) */
+                    user?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description Inbound id */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["core.StickyView"];
+                    };
+                };
+                /** @description No content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api.errResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api.errResponse"];
+                    };
+                };
+                /** @description Service Unavailable */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["api.errResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/metrics": {
         parameters: {
             query?: never;
@@ -2791,6 +2935,14 @@ export type components = {
             policy?: components["schemas"]["config.InboundPolicy"];
             /** @description "http" | "socks5" */
             protocol?: string;
+            /**
+             * @description Session turns the inbound's pool route into a per-user sticky-session
+             *     distributor: each authenticated user is assigned one outbound of the
+             *     pool and every request of that user rides it, so one listener port can
+             *     front many accounts (e.g. fingerprint-browser profiles) with distinct,
+             *     stable exit proxies. Zero value (nil) keeps plain pool selection.
+             */
+            session?: components["schemas"]["config.SessionSpec"];
             /** @description empty => no auth */
             users?: components["schemas"]["config.User"][];
         };
@@ -2937,6 +3089,18 @@ export type components = {
             };
             /** @description Type is "random", "roundrobin", "sticky", "leastlatency". */
             type?: string;
+        };
+        "config.SessionSpec": {
+            /**
+             * @description Exclusive isolates the users from each other: an outbound assigned to
+             *     one user of this inbound is removed from every other user's candidate
+             *     set, so user2 can never ride user1's proxy — not even when user1's
+             *     proxy is down (user2's requests fail instead of leaking onto it).
+             *     Assignments are one-to-one: when users outnumber pool members, the
+             *     extra users get no route and their requests fail closed rather than
+             *     share. Default false.
+             */
+            exclusive?: boolean;
         };
         "config.User": {
             password?: string;
@@ -3410,6 +3574,32 @@ export type components = {
             success?: boolean;
             target?: string;
             user?: string;
+        };
+        "core.SessionAssignment": {
+            /** @description AssignedAt is when the binding was first made (or last remapped). */
+            assignedAt?: string;
+            /** @description InboundID is the listener the scope belongs to. */
+            inboundID?: string;
+            /** @description OutboundID is the pool member this scope sticks to. */
+            outboundID?: string;
+            /**
+             * @description Scope identifies the sticky session: the inbound id for a no-auth
+             *     listener, or inboundID + "/" + username for an authenticated user.
+             */
+            scope?: string;
+            /** @description User is the authenticated username, empty for a no-auth scope. */
+            user?: string;
+        };
+        "core.StickyView": {
+            assignments?: components["schemas"]["core.SessionAssignment"][];
+            exclusive?: boolean;
+            inboundID?: string;
+            /**
+             * @description Unassigned lists the usernames whose requests fail closed (exclusive
+             *     pool exhausted, or the pool route unresolved). The empty string names
+             *     the no-auth scope of a userless inbound.
+             */
+            unassigned?: string[];
         };
         "exitip.RunSpec": {
             /** @description Concurrency caps parallel checks; zero uses the config's. */
