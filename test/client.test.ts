@@ -102,6 +102,91 @@ describe("Goose SDK", () => {
     expect(await goose.deleteInbound("ghost")).toBe(false);
   });
 
+  it("views sticky-session bindings", async () => {
+    const goose = newGoose({
+      "GET /api/inbounds/in-1/sticky": [
+        200,
+        {
+          inboundID: "in-1",
+          exclusive: true,
+          assignments: [
+            {
+              scope: "in-1/alice",
+              inboundID: "in-1",
+              user: "alice",
+              outboundID: "ob-1",
+              assignedAt: "2026-11-30T00:00:00Z",
+            },
+            {
+              scope: "in-1/bob",
+              inboundID: "in-1",
+              user: "bob",
+              outboundID: "ob-2",
+              assignedAt: "2026-11-30T00:01:00Z",
+            },
+          ],
+          unassigned: [""],
+        },
+      ],
+    });
+    const view = await goose.getStickySessions("in-1");
+    expect(view.inboundID).toBe("in-1");
+    expect(view.exclusive).toBe(true);
+    expect(view.assignments?.length).toBe(2);
+    expect(view.assignments?.[0]?.user).toBe("alice");
+    expect(view.assignments?.[0]?.assignedAt).toBe("2026-11-30T00:00:00Z");
+    expect(view.assignments?.[1]?.outboundID).toBe("ob-2");
+    expect(view.unassigned).toEqual([""]);
+  });
+
+  it("URL-encodes the inbound id in the sticky view path", async () => {
+    const goose = newGoose({
+      "GET /api/inbounds/fleet%2Fin-1/sticky": [200, { inboundID: "fleet/in-1" }],
+    });
+    const view = await goose.getStickySessions("fleet/in-1");
+    expect(view.inboundID).toBe("fleet/in-1");
+  });
+
+  it("releases a sticky binding with the user query parameter", async () => {
+    const goose = newGoose({
+      "DELETE /api/inbounds/in-1/sticky?user=alice": 204,
+    });
+    expect(await goose.releaseStickySession("in-1", "alice")).toBe(true);
+  });
+
+  it("query-encodes usernames containing / and & on release", async () => {
+    const goose = newGoose({
+      "DELETE /api/inbounds/in-1/sticky?user=a%2Fb%26c": 204,
+    });
+    expect(await goose.releaseStickySession("in-1", "a/b&c")).toBe(true);
+  });
+
+  it("omits the user parameter for the no-auth scope", async () => {
+    const goose = newGoose({
+      "DELETE /api/inbounds/in-1/sticky": 204,
+    });
+    expect(await goose.releaseStickySession("in-1")).toBe(true);
+    expect(await goose.releaseStickySession("in-1", "")).toBe(true);
+  });
+
+  it("reports a missing sticky binding as false", async () => {
+    const goose = newGoose({
+      "DELETE /api/inbounds/in-1/sticky?user=ghost": 404,
+    });
+    expect(await goose.releaseStickySession("in-1", "ghost")).toBe(false);
+  });
+
+  it("throws GooseApiError with status 503 when sticky is unavailable", async () => {
+    const goose = newGoose({
+      "GET /api/inbounds/in-1/sticky": [503, { error: "sticky sessions unavailable" }],
+    });
+    const err = await goose.getStickySessions("in-1").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GooseApiError);
+    const apiErr = err as GooseApiError;
+    expect(apiErr.status).toBe(503);
+    expect(apiErr.message).toContain("sticky sessions unavailable");
+  });
+
   it("creates, lists and deletes a provider spec", async () => {
     const goose = newGoose({
       "POST /api/providers": [

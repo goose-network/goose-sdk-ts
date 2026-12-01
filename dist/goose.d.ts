@@ -1,6 +1,6 @@
 import type { components } from "./schema.js";
 import { GooseClient } from "./client.js";
-import type { ChainSpec, Engine, ExitCheck, Inbound, OutboundSpec, Pool, ProviderStatus, ProviderSpec, RequestMetric } from "./types.js";
+import type { ChainSpec, Engine, ExitCheck, Inbound, OutboundSpec, Pool, ProviderStatus, ProviderSpec, RequestMetric, StickyView } from "./types.js";
 type EngineConfig = components["schemas"]["config.Engine"];
 /** Typed client for the goose admin API. */
 export declare class Goose {
@@ -22,6 +22,24 @@ export declare class Goose {
      * Delete an inbound. Returns false when the id did not exist (404).
      */
     deleteInbound(id: string): Promise<boolean>;
+    /**
+     * View an inbound's sticky-session bindings: the durable per-user proxy
+     * assignments plus the users whose requests fail closed because no
+     * outbound is assigned. Throws GooseApiError with status 404 when the
+     * inbound is unknown or carries no session spec, or 503 when the engine
+     * has no sticky-session support.
+     */
+    getStickySessions(id: string): Promise<StickyView>;
+    /**
+     * Release one scope's sticky binding; the engine re-runs distribution
+     * best-effort, landing the scope on a different free pool member when
+     * one exists (under exclusive distribution it never steals another
+     * user's member). `user` names the username — it rides a query parameter
+     * because usernames may contain "/"; omit it (or pass "") for the no-auth
+     * scope of a userless inbound. Returns false (404) when the inbound is
+     * unknown, carries no session spec, or the scope holds no binding.
+     */
+    releaseStickySession(id: string, user?: string): Promise<boolean>;
     /** List all outbound specs. */
     listOutbounds(): Promise<OutboundSpec[]>;
     /** Get one outbound by id. */
